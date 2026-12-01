@@ -268,6 +268,8 @@ namespace CoreTune
             });
         }
 
+        public NotifyIcon TrayIcon { get { return tray; } }
+
         public void Balloon(string title, string text)
         {
             try { tray.ShowBalloonTip(4000, title, string.IsNullOrEmpty(text) ? " " : text, ToolTipIcon.Info); } catch { }
@@ -365,6 +367,7 @@ namespace CoreTune
                 if (Preview) return;
                 try { TaskbarWidget.Apply(); } catch { }
                 if (PingLog.Enabled) PingLog.Start();
+                UpdateUi.Start(this);
             }));
         }
 

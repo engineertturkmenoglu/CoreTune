@@ -9,7 +9,7 @@ namespace CoreTune
 {
     static class Program
     {
-        public const string Version = "1.6.0";
+        public const string Version = AppInfo.Version;
 
         static bool Has(string[] args, string a) { return args.Any(x => x.Equals(a, StringComparison.OrdinalIgnoreCase)); }
 

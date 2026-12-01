@@ -10,16 +10,18 @@ namespace CoreTune
         public override string PageTitle { get { return "Hakkında"; } }
         public override string PageSubtitle { get { return "CoreTune " + Program.Version + " — Windows 10 / 11 için sistem ve oyun performans aracı"; } }
 
-        Card about, safety;
-        TextBlock aboutText, safetyText;
-        FlatButton bBackup, bReadme;
+        Card about, safety, updates;
+        TextBlock aboutText, safetyText, updText;
+        FlatButton bBackup, bReadme, bCheck, bReleases;
+        CheckRow cAuto;
 
         public AboutPage()
         {
             about = new Card { Title = "CoreTune nedir?" };
             aboutText = new TextBlock(
                 "CoreTune; donanımınızı canlı izleyen, oyunlar için Windows'u optimize eden ve ağ gecikmesini ölçen hafif bir araçtır. " +
-                "Ek bir çalışma zamanı gerektirmez, arka planda hizmet kurmaz ve internete veri göndermez.\r\n\r\n" +
+                "Ek bir çalışma zamanı gerektirmez, arka planda hizmet kurmaz ve kullanım verisi göndermez " +
+                "(yalnızca güncelleme denetimi için GitHub'a standart bir istek yapar; Güncellemeler bölümünden kapatılabilir).\r\n\r\n" +
                 "•  Sistem Bilgisi — CPU, GPU, RAM, disk ve ağ için canlı grafikler ve ayrıntılı donanım raporu\r\n" +
                 "•  Oyunlar & FPS — canlı FPS / %1 low, oyun üstü gösterge (Ctrl+Shift+F), otomatik oyun profilleri, oturum geçmişi\r\n" +
                 "•  Performans — Nihai Performans güç planı, Oyun Modu, HAGS, MMCSS önceliği, fare ivmesi ve daha fazlası\r\n" +
@@ -60,6 +62,44 @@ namespace CoreTune
                 bReadme.Location = new Point(p + bBackup.Width + Theme.S(10), y);
             };
             Controls.Add(safety);
+
+            updates = new Card { Title = "Güncellemeler" };
+            updText = new TextBlock(UpdateUi.Status + "\r\n" +
+                "Yeni sürümler GitHub'daki resmî CoreTune yayınlarından indirilir ve SHA-256 ile doğrulanır. " +
+                "Güncelleme sırasında CoreTune kapanır ve birkaç saniye içinde yeni sürümle açılır; ayarlarınız korunur.");
+            updates.Controls.Add(updText);
+            bCheck = new FlatButton("Şimdi Denetle", true, "");
+            bCheck.Click += (s, e) => UpdateUi.Check(true);
+            bReleases = new FlatButton("Sürüm Notları", false, "");
+            bReleases.Click += (s, e) => Shell.Open(Updater.ReleasesPage);
+            cAuto = new CheckRow("Güncellemeleri otomatik denetle", "Açılışta ve 12 saatte bir; yeni sürüm varsa önce size sorulur", Updater.AutoCheck) { First = true, BackColor = Theme.Card };
+            cAuto.CheckedChanged += (s, e) => Updater.AutoCheck = cAuto.Checked;
+            updates.Controls.Add(bCheck);
+            updates.Controls.Add(bReleases);
+            updates.Controls.Add(cAuto);
+            updates.Arrange = () =>
+            {
+                int p = updates.Pad, w = updates.Width - p * 2;
+                int h = updText.MeasureHeight(w);
+                updText.SetBounds(p, updates.HeaderHeight - Theme.S(4), w, h);
+                int y = updates.HeaderHeight + h + Theme.S(6);
+                bCheck.Location = new Point(p, y);
+                bReleases.Location = new Point(p + bCheck.Width + Theme.S(10), y);
+                y += bCheck.Height + Theme.S(10);
+                cAuto.SetBounds(p - Theme.S(18), y, w + Theme.S(36), cAuto.Height);
+            };
+            Controls.Add(updates);
+
+            Action refresh = () =>
+            {
+                if (IsDisposed) return;
+                updText.Text = UpdateUi.Status + "\r\n" +
+                    "Yeni sürümler GitHub'daki resmî CoreTune yayınlarından indirilir ve SHA-256 ile doğrulanır. " +
+                    "Güncelleme sırasında CoreTune kapanır ve birkaç saniye içinde yeni sürümle açılır; ayarlarınız korunur.";
+                updText.Invalidate();
+            };
+            UpdateUi.StatusChanged += refresh;
+            Disposed += (s, e) => UpdateUi.StatusChanged -= refresh;
         }
 
         protected override int Arrange(int width)
@@ -71,7 +111,10 @@ namespace CoreTune
             y += ah + Gap;
             int sh = safety.HeaderHeight + safetyText.MeasureHeight(W - Theme.S(36)) + Theme.S(6) + bBackup.Height + Theme.S(18);
             Place(safety, x, y, W, sh);
-            return y + sh;
+            y += sh + Gap;
+            int uh = updates.HeaderHeight + updText.MeasureHeight(W - Theme.S(36)) + Theme.S(6) + bCheck.Height + Theme.S(10) + cAuto.Height + Theme.S(10);
+            Place(updates, x, y, W, uh);
+            return y + uh;
         }
     }
 }

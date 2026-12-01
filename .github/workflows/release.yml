@@ -1,0 +1,92 @@
+# Yeni sürüm yayını: src/Core/AppInfo.cs içindeki Version artırılıp main dalına gönderildiğinde
+# Windows'ta derler ve "v<sürüm>" adıyla GitHub Release oluşturur. O sürümün yayını zaten varsa hiçbir şey yapmaz.
+# Kurulu CoreTune'lar bu yayını görür, kurulum dosyasını SHA-256 ile doğrulayıp kendini günceller.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'installer/**'
+      - 'assets/**'
+      - 'build.bat'
+      - 'app.manifest'
+      - 'BENIOKU.md'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sürümü oku
+        id: ver
+        shell: pwsh
+        run: |
+          $m = Select-String -Path src/Core/AppInfo.cs -Pattern 'Version\s*=\s*"(\d+\.\d+\.\d+)"'
+          if (-not $m) { throw "AppInfo.cs içinde sürüm bulunamadı" }
+          $v = $m.Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Sürüm: $v"
+
+      - name: Bu sürüm zaten yayınlandı mı?
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v${{ steps.ver.outputs.version }}" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            "exists=true" >> $env:GITHUB_OUTPUT
+            Write-Host "v${{ steps.ver.outputs.version }} zaten var; yeni yayın için AppInfo.cs'teki sürümü artırın."
+          } else {
+            "exists=false" >> $env:GITHUB_OUTPUT
+          }
+          exit 0
+
+      - name: Derle
+        if: steps.check.outputs.exists == 'false'
+        shell: cmd
+        run: call build.bat /q
+
+      - name: SHA-256 ve sürüm notları
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $h = (Get-FileHash dist/CoreTune_Setup.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  CoreTune_Setup.exe" | Set-Content -Encoding ascii -NoNewline dist/CoreTune_Setup.exe.sha256
+
+          # BENIOKU.md'deki "> **<sürüm>:**" bloğunu sürüm notu olarak kullan.
+          $lines = Get-Content BENIOKU.md -Encoding utf8
+          $notes = New-Object System.Collections.Generic.List[string]
+          $inBlock = $false
+          foreach ($l in $lines) {
+            if ($l -match ('^>\s*\*\*' + [regex]::Escape($v) + ':\*\*')) { $inBlock = $true }
+            elseif ($inBlock -and ($l -match '^>\s*\*\*\d' -or $l -notmatch '^>' -or $l -match '^>\s*$')) { break }
+            if ($inBlock) { $notes.Add(($l -replace '^>\s?', '')) }
+          }
+          if ($notes.Count -eq 0) { $notes.Add("CoreTune $v") }
+          $body = ($notes -join "`n") + "`n`n---`nKurulu CoreTune bu sürümü otomatik bulur ve güncellemeyi sorar. İlk kurulum için CoreTune_Setup.exe dosyasını indirin.`n`nSHA-256: ``$h``"
+          Set-Content -Path notes.md -Value $body -Encoding utf8
+
+      - name: Yayını oluştur
+        if: steps.check.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          gh release create "v$v" dist/CoreTune_Setup.exe dist/CoreTune_Setup.exe.sha256 `
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" `
+            --title "CoreTune $v" --notes-file notes.md --latest

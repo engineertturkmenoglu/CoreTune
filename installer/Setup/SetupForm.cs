@@ -14,7 +14,7 @@ namespace CoreTune.Setup
     static class SetupProgram
     {
         public const string AppName = "CoreTune";
-        public const string Version = "1.6.0";
+        public const string Version = AppInfo.Version;
         public const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\CoreTune";
 
         [STAThread]
@@ -26,7 +26,90 @@ namespace CoreTune.Setup
             bool uninstall = args.Any(a => a.Equals("/uninstall", StringComparison.OrdinalIgnoreCase)) ||
                              Path.GetFileName(Application.ExecutablePath).ToLowerInvariant().Contains("uninstall");
             if (uninstall) Uninstaller.Run();
+            else if (args.Any(a => a.Equals("/update", StringComparison.OrdinalIgnoreCase))) SilentUpdate();
             else Application.Run(new SetupForm());
+        }
+
+        /// <summary>
+        /// CoreTune'un kendi güncelleyicisi tarafından çağrılır: sihirbaz göstermeden mevcut kurulumun üzerine yazar,
+        /// masaüstü kısayolu tercihini korur ve CoreTune'u yeniden başlatır.
+        /// </summary>
+        static void SilentUpdate()
+        {
+            string dest = ExistingLocation();
+            if (string.IsNullOrEmpty(dest)) dest = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AppName);
+            bool desktop = File.Exists(DesktopLnk);
+
+            // Güncelleyen CoreTune kendini kapatıyor; kapanmasını kısa süre bekle, sonra zorla kapat.
+            var sw = Stopwatch.StartNew();
+            while (Process.GetProcessesByName(AppName).Length > 0 && sw.ElapsedMilliseconds < 10000) Thread.Sleep(250);
+
+            try
+            {
+                InstallFiles(dest, desktop, (pct, msg) => { });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("CoreTune güncellemesi tamamlanamadı:\n\n" + ex.Message + "\n\nKurulum dosyasını elle çalıştırarak tekrar deneyebilirsiniz.",
+                    "CoreTune", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            try { Process.Start(new ProcessStartInfo(Path.Combine(dest, "CoreTune.exe")) { WorkingDirectory = dest }); } catch { }
+        }
+
+        /// <summary>Dosyaları kopyalar, kısayolları ve kaldırma kaydını oluşturur (sihirbaz ve sessiz güncelleme ortak).</summary>
+        public static void InstallFiles(string dest, bool desktop, Action<int, string> Report)
+        {
+            Report(5, "Çalışan CoreTune kapatılıyor…");
+            KillApp();
+            Thread.Sleep(300);
+
+            Report(15, "Klasör oluşturuluyor…");
+            Directory.CreateDirectory(dest);
+
+            var asm = Assembly.GetExecutingAssembly();
+            string[] files = { "CoreTune.exe", "BENIOKU.md" };
+            int i = 0;
+            foreach (var f in files)
+            {
+                Report(25 + i * 20, "Kopyalanıyor: " + f);
+                using (var s = asm.GetManifestResourceStream(f))
+                {
+                    if (s == null) throw new Exception("Kurulum paketi bozuk: " + f + " bulunamadı.");
+                    using (var o = File.Create(Path.Combine(dest, f))) s.CopyTo(o);
+                }
+                i++;
+                Thread.Sleep(150);
+            }
+
+            Report(70, "Kaldırıcı hazırlanıyor…");
+            string un = Path.Combine(dest, "uninstall.exe");
+            if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(un), StringComparison.OrdinalIgnoreCase))
+                File.Copy(Application.ExecutablePath, un, true);
+
+            Report(80, "Kısayollar oluşturuluyor…");
+            string exe = Path.Combine(dest, "CoreTune.exe");
+            Shortcut(StartMenuLnk, exe, dest, "Sistem ve oyun performans aracı");
+            if (desktop) Shortcut(DesktopLnk, exe, dest, "Sistem ve oyun performans aracı");
+            else try { File.Delete(DesktopLnk); } catch { }
+
+            Report(90, "Windows'a kaydediliyor…");
+            long size = new DirectoryInfo(dest).GetFiles().Sum(x => x.Length) / 1024;
+            using (var b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (var k = b.CreateSubKey(UninstallKey))
+            {
+                k.SetValue("DisplayName", AppName);
+                k.SetValue("DisplayVersion", Version);
+                k.SetValue("Publisher", "CoreTune");
+                k.SetValue("DisplayIcon", exe + ",0");
+                k.SetValue("InstallLocation", dest);
+                k.SetValue("UninstallString", "\"" + un + "\" /uninstall");
+                k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
+                k.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                k.SetValue("EstimatedSize", (int)size, RegistryValueKind.DWord);
+            }
+            Report(100, "Tamamlandı.");
         }
 
         public static string ExistingLocation()
@@ -219,56 +302,7 @@ namespace CoreTune.Setup
 
         void Install(string dest, bool desktop)
         {
-            Report(5, "Çalışan CoreTune kapatılıyor…");
-            SetupProgram.KillApp();
-            Thread.Sleep(300);
-
-            Report(15, "Klasör oluşturuluyor…");
-            Directory.CreateDirectory(dest);
-
-            var asm = Assembly.GetExecutingAssembly();
-            string[] files = { "CoreTune.exe", "BENIOKU.md" };
-            int i = 0;
-            foreach (var f in files)
-            {
-                Report(25 + i * 20, "Kopyalanıyor: " + f);
-                using (var s = asm.GetManifestResourceStream(f))
-                {
-                    if (s == null) throw new Exception("Kurulum paketi bozuk: " + f + " bulunamadı.");
-                    using (var o = File.Create(Path.Combine(dest, f))) s.CopyTo(o);
-                }
-                i++;
-                Thread.Sleep(150);
-            }
-
-            Report(70, "Kaldırıcı hazırlanıyor…");
-            string un = Path.Combine(dest, "uninstall.exe");
-            if (!string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(un), StringComparison.OrdinalIgnoreCase))
-                File.Copy(Application.ExecutablePath, un, true);
-
-            Report(80, "Kısayollar oluşturuluyor…");
-            string exe = Path.Combine(dest, "CoreTune.exe");
-            SetupProgram.Shortcut(SetupProgram.StartMenuLnk, exe, dest, "Sistem ve oyun performans aracı");
-            if (desktop) SetupProgram.Shortcut(SetupProgram.DesktopLnk, exe, dest, "Sistem ve oyun performans aracı");
-            else try { File.Delete(SetupProgram.DesktopLnk); } catch { }
-
-            Report(90, "Windows'a kaydediliyor…");
-            long size = new DirectoryInfo(dest).GetFiles().Sum(x => x.Length) / 1024;
-            using (var b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-            using (var k = b.CreateSubKey(SetupProgram.UninstallKey))
-            {
-                k.SetValue("DisplayName", SetupProgram.AppName);
-                k.SetValue("DisplayVersion", SetupProgram.Version);
-                k.SetValue("Publisher", "CoreTune");
-                k.SetValue("DisplayIcon", exe + ",0");
-                k.SetValue("InstallLocation", dest);
-                k.SetValue("UninstallString", "\"" + un + "\" /uninstall");
-                k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
-                k.SetValue("NoModify", 1, RegistryValueKind.DWord);
-                k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-                k.SetValue("EstimatedSize", (int)size, RegistryValueKind.DWord);
-            }
-            Report(100, "Tamamlandı.");
+            SetupProgram.InstallFiles(dest, desktop, Report);
         }
     }
 

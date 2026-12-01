@@ -9,7 +9,7 @@ if not exist "%CSC%" (
   echo [HATA] .NET Framework 4.x derleyicisi bulunamadi.
   pause & exit /b 1
 )
-set "REFS=/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll"
+set "REFS=/r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll"
 set "OPTS=/nologo /target:winexe /codepage:65001 /optimize+ /win32icon:assets\CoreTune.ico /win32manifest:app.manifest"
 
 if not exist "assets\CoreTune.ico" powershell -NoProfile -ExecutionPolicy Bypass -File "tools\make-icon.ps1"
@@ -24,7 +24,7 @@ copy /y BENIOKU.md build\ >nul
 echo [2/2] Kurulum dosyasi derleniyor...
 "%CSC%" %OPTS% %REFS% /out:dist\CoreTune_Setup.exe ^
   /resource:build\CoreTune.exe,CoreTune.exe /resource:BENIOKU.md,BENIOKU.md ^
-  src\Core\Theme.cs src\Core\Controls.cs installer\Setup\SetupForm.cs
+  src\Core\AppInfo.cs src\Core\Theme.cs src\Core\Controls.cs installer\Setup\SetupForm.cs
 if errorlevel 1 goto :fail
 
 echo.

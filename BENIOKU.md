@@ -1,5 +1,10 @@
-# CoreTune 1.6.0 — Sistem & Oyun Performans Aracı
+# CoreTune 1.7.0 — Sistem & Oyun Performans Aracı
 
+> **1.7.0:** **Otomatik güncelleme** — CoreTune açılışta ve 12 saatte bir GitHub'daki resmî yayınları denetler; yeni sürüm
+> varsa size sorar, onaylarsanız kurulum dosyasını indirip SHA-256 ile doğrular, sessizce kurar ve yeni sürümle yeniden açılır.
+> Oyun sırasında (CoreTune tepsideyken) araya girmez, yalnızca bildirim gösterir. Hakkında → Güncellemeler bölümünden elle
+> denetlenebilir veya otomatik denetim kapatılabilir. Ayarlarınız korunur.
+>
 > **1.6.0:** **DLSS & Upscaler** sekmesi — ekran kartınızın hangi DLSS özelliklerini desteklediği
 > (Süper Çözünürlük, Ray Reconstruction, Frame Generation, Çoklu Kare Üretimi, DLSS 5), DLSS için gereken Windows ayarları
 > ve Steam / Epic / profil oyunlarınızdaki DLSS, FSR ve XeSS sürümleri. Yalnızca okur; oyun dosyalarına dokunmaz.
