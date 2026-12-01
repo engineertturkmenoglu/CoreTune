@@ -1,0 +1,10 @@
+build/
+dist/
+CoreTune-*/
+*.zip
+*.exe
+*.log
+installer/Output/
+bin/
+obj/
+.vs/
