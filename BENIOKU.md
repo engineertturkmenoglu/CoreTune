@@ -57,13 +57,16 @@ için optimize eden ve ağ gecikmesini ölçen hafif bir araçtır.
 ## 📦 Kurulum
 
 ### Yol 1 — Kurulum dosyası (önerilen)
-1. `dist\CoreTune_Setup.exe` dosyasını çalıştırın.
+1. Son sürümün kurulum dosyasını GitHub'dan indirin:
+   [CoreTune_Setup.exe](https://github.com/engineertturkmenoglu/CoreTune/releases/latest/download/CoreTune_Setup.exe)
+   (kaynaktan derlediyseniz `dist\CoreTune_Setup.exe`) ve çalıştırın.
 2. Yönetici izni (UAC) penceresinde **Evet** deyin.
 3. Kurulum klasörünü seçin (varsayılan `C:\Program Files\CoreTune`), masaüstü kısayolu
    isteyip istemediğinizi işaretleyin ve **Kur**'a basın.
 4. Kurulum bitince Başlat menüsünde (ve isterseniz masaüstünde) **CoreTune** kısayolu oluşur.
 
-Yeni bir sürümü kurmak için aynı kurulum dosyasını tekrar çalıştırmanız yeterli (düğme **Güncelle** olarak görünür).
+Kurulu CoreTune (1.7.0 ve sonrası) yeni sürümleri kendisi bulur, size sorar ve onaylarsanız kendini günceller
+(**Hakkında → Güncellemeler**). Elle güncellemek için yeni kurulum dosyasını çalıştırmanız da yeterli (düğme **Güncelle** olarak görünür).
 Program
 **Ayarlar → Uygulamalar** listesinde görünür.
 
@@ -383,18 +386,21 @@ dosyasını derleyerek sihirbazlı, daha profesyonel bir kurulum dosyası (`dist
 ### Klasör yapısı
 ```
 CoreTune\
+├─ README.md             GitHub tanıtım sayfası
 ├─ BENIOKU.md            bu dosya
 ├─ build.bat             derle + kurulum dosyası üret
 ├─ app.manifest          yönetici izni, DPI, Windows 10/11 uyumluluğu
 ├─ assets\CoreTune.ico   uygulama simgesi
 ├─ src\
-│  ├─ App\               Program.cs, MainForm.cs (pencere, kenar çubuğu)
-│  ├─ Core\              tema, özel kontroller, donanım okuma, ayar motoru
+│  ├─ App\               Program.cs, MainForm.cs (pencere, kenar çubuğu), UpdateUi.cs
+│  ├─ Core\              AppInfo.cs (sürüm), Updater.cs, tema, özel kontroller, donanım okuma, ayar motoru
 │  └─ Pages\             her sekme için bir dosya
 ├─ installer\
 │  ├─ Setup\SetupForm.cs kurulum sihirbazı + kaldırıcı (CoreTune_Setup.exe)
 │  └─ CoreTune.iss       isteğe bağlı Inno Setup betiği
+├─ docs\screenshots\     README görselleri
 ├─ tools\make-icon.ps1   simgeyi yeniden üretir
+├─ .github\workflows\    release.yml: sürüm artınca derleyip GitHub Release yayınlar
 ├─ build\                derleme çıktısı
 └─ dist\                 kurulum dosyası
 ```
@@ -415,7 +421,7 @@ CoreTune\
 - **Bloatware kaldırıcı** — önceden yüklü Mağaza uygulamalarını kaldırma
 - **Sistem tepsisi modu** — küçültülünce tepside çalışma, sıcaklık uyarıları
 - **Açık / koyu tema ve İngilizce dil desteği**
-- **Otomatik güncelleme** ve dijital imzalı kurulum dosyası
+- ~~Otomatik güncelleme~~ — **1.7.0'da eklendi** · dijital imzalı kurulum dosyası
 
 ---
 
